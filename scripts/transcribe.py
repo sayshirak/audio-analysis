@@ -2,7 +2,10 @@
 """Transcribe an audio file with speaker diarization and write {basename}_原文.md.
 
 Usage:
-    python transcribe.py <audio_path> [output_dir]
+    python transcribe.py <audio_path> [output_dir] [speaker_count]
+    python transcribe.py <audio_path> <speaker_count>   # speaker_count only, e.g. 2
+
+    speaker_count: optional, preset number of speakers for cam++ (e.g. 2 for two-person dialog)
 
 Requires: pip install -U funasr modelscope torch torchaudio, and ffmpeg on PATH.
 """
@@ -37,9 +40,23 @@ def fmt_ts(ms: int) -> str:
 
 def main() -> None:
     if len(sys.argv) < 2:
-        sys.exit("usage: python transcribe.py <audio_path> [output_dir]")
+        sys.exit("usage: python transcribe.py <audio_path> [output_dir] [speaker_count]")
     audio_path = Path(sys.argv[1])
-    out_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else audio_path.parent
+    preset_spk = None
+    if len(sys.argv) > 3:
+        out_dir = Path(sys.argv[2]) if sys.argv[2] else audio_path.parent
+        try:
+            preset_spk = int(sys.argv[3])
+        except ValueError:
+            sys.exit("speaker_count must be an integer")
+    elif len(sys.argv) > 2:
+        if sys.argv[2].isdigit():
+            out_dir = audio_path.parent
+            preset_spk = int(sys.argv[2])
+        else:
+            out_dir = Path(sys.argv[2])
+    else:
+        out_dir = audio_path.parent
     basename = audio_path.stem
 
     wav = to_wav(audio_path)
@@ -53,7 +70,10 @@ def main() -> None:
         spk_model="cam++",
         vad_kwargs={"max_single_segment_time": 30000},
     )
-    result = model.generate(input=str(wav), batch_size_s=300)
+    gen_kwargs = {"input": str(wav), "batch_size_s": 300}
+    if preset_spk is not None:
+        gen_kwargs["preset_spk_num"] = preset_spk
+    result = model.generate(**gen_kwargs)
     sentences = result[0]["sentence_info"]
 
     # Merge consecutive sentences from the same speaker into paragraphs
@@ -84,6 +104,8 @@ def main() -> None:
     out_file.write_text("\n".join(lines), encoding="utf-8")
     print(f"wrote {out_file}")
     print(f"paragraphs: {len(paragraphs)}, speakers: {len(spk_ids)}")
+    if preset_spk is not None:
+        print(f"preset_spk_num: {preset_spk}")
 
 
 if __name__ == "__main__":

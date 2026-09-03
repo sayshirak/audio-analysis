@@ -1,8 +1,12 @@
 # audio-analysis
 
-Cursor / 本机 Agent Skill：输入一段录音，产出同目录、同名前缀的三件套——带发言人区分和时间戳的原文、结构化导读、思维导图 JPG。
+把一段中文录音（会议、访谈、咨询、播客）扔给 Cursor，自动产出同目录、同名前缀的三件套——带发言人区分和时间戳的原文、结构化导读、思维导图 JPG。
 
 转写使用 FunASR（paraformer-zh + cam++ 说话人分离），导读由 Agent 按 `reference.md` 撰写，思维导图由 `scripts/mindmap.py` 渲染。
+
+## 效果示例
+
+> 效果截图待补充（原文片段、导读、思维导图 JPG）。可自行跑一次 `scripts/transcribe.py` 生成产物后截图。
 
 ## 安装路径
 
@@ -70,6 +74,8 @@ Agent 会按 `SKILL.md` 执行完整流程。也可手动：
 
 ```bash
 python scripts/transcribe.py "<音频路径>"
+python scripts/transcribe.py "<音频路径>" 2              # 明确 2 人对话
+python scripts/transcribe.py "<音频路径>" "<输出目录>" 2
 python scripts/mindmap.py outline.json "<输出目录>/{basename}_思维导图.jpg"
 ```
 
@@ -116,9 +122,37 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy -u ALL_PROXY \
 
 cam++ 有时会把 2 人对话拆成 3 人，或把同一句话切给多人。转写完成后请抽查原文：咨询/访谈类录音通常是 2 人。异常时在 `{basename}_原文.md` 里手动合并发言人编号，并保证全文一致。
 
+若已知为 N 人对话，转写时指定说话人数量（对应 FunASR 的 `preset_spk_num`）：
+
+```bash
+python scripts/transcribe.py "<音频路径>" 2
+python scripts/transcribe.py "<音频路径>" "<输出目录>" 2
+```
+
+### 说话人身份与导读错配
+
+**现象**：导读里两人年龄/职业对调，或问答归属错误（如把 A 的经历写进 B 的发言总结）。
+
+**原因**：cam++ 分段串号（户外/长录音更常见），加上 Agent 按话题猜身份而未核对原文编号。
+
+**处理**：
+
+1. 在 `{basename}_原文.md` 中找年龄、职业、公司等**身份锚点**句
+2. 按 `SKILL.md` 第 3 步「发言人身份审核」交叉校验导读，修正 `{basename}_导读.md`
+3. 若仅发言人1/2 整组标反，可在导读（及必要时原文）中全局对调编号
+4. 2 人对话可重跑转写：`python scripts/transcribe.py "<音频路径>" 2`
+
 ### 网络共享路径访问失败
 
 音频在 `\\server\share\...` 上时，脚本支持直接传入；若权限或延迟导致失败，先复制到本地临时目录再转写，再把产物拷回共享目录。
+
+## 已知限制
+
+- **依赖较重**：需安装 torch + FunASR，首次下载模型合计约数 GB，对磁盘和网络有要求
+- **主要面向中文音频**：转写模型为 `paraformer-zh`，英文/方言效果会下降
+- **导读质量依赖 Agent 模型**：导读、章节、问答由 AI 撰写，模型能力越强产出越好
+- **说话人分离偶尔过度分割或串号**：cam++ 可能把 2 人对话拆成 3 人，或段落内编号交替；需人工抽查，导读完成后须做身份审核（见 `SKILL.md` 第 3 步）
+- **非实时**：长音频转写耗时较长，适合离线整理而非现场转写
 
 ## 仓库结构
 
