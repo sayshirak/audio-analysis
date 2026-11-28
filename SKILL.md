@@ -35,6 +35,8 @@ description: 解析音频文件（m4a/mp3/wav 等），生成三件套：带发�
 
 ### 第 1 步：转写 + 说话人分离
 
+脚本内置**语言路由**：先用中文模型探测一小段音频，中文走 FunASR `paraformer-zh`，非中文自动切到 `faster-whisper`，两条链路的说话人分离都由 cam++ 提供。默认无需干预；需要强制时用 `AUDIO_ASR_ENGINE` / `AUDIO_LANG` / `AUDIO_WHISPER_SIZE` 环境变量覆盖（见 README「语言路由」）。
+
 运行转写脚本（**必须区分多人说话**，脚本内置 cam++ 说话人分离模型）：
 
 ```bash

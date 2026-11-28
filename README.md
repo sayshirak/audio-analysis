@@ -1,12 +1,33 @@
 # audio-analysis
 
-把一段中文录音（会议、访谈、咨询、播客）扔给 Cursor，自动产出同目录、同名前缀的三件套——带发言人区分和时间戳的原文、结构化导读、思维导图 JPG。
+把一段录音（中文或英文的会议、访谈、咨询、播客）扔给 Agent，自动产出同目录、同名前缀的三件套——带发言人区分和时间戳的原文、结构化导读、思维导图 JPG。
 
-转写使用 FunASR（paraformer-zh + cam++ 说话人分离），导读由 Agent 按 `reference.md` 撰写，思维导图由 `scripts/mindmap.py` 渲染。
+转写按语言自动路由：中文走 FunASR `paraformer-zh`，英文走 `faster-whisper`，说话人分离统一由 FunASR `cam++` 提供。导读由 Agent 按 `reference.md` 撰写，思维导图由 `scripts/mindmap.py` 渲染。
 
 ## 效果示例
 
-> 效果截图待补充（原文片段、导读、思维导图 JPG）。可自行跑一次 `scripts/transcribe.py` 生成产物后截图。
+以下结果由本仓库脚本在真实语料上跑出，中文样本的思维导图随仓库提供：
+
+| 语料 | 语言与场景 | 时长 | 产出 |
+|------|-----------|------|------|
+| 中文双人对谈 | 爬山闲聊 | 6 分 21 秒 | 66 段 / 2 位发言人 |
+| 英文双人对谈 | 法庭作证准备 | 25 分 24 秒 | 60 段 / 3 位发言人 |
+
+> 原始音频体积较大，未随仓库分发（见 `.gitignore`）。用你自己的录音跑一次即可复现全部产物。
+
+中文样本产出的思维导图：
+
+![中文样本思维导图](sample-cn_思维导图.jpg)
+
+原文片段（自动区分发言人 + 时间戳）：
+
+```
+发言人1   00:01
+爱数语音采集十一月三日。哎，小赵，你今天怎么想起来过来爬山呀？
+
+发言人2   00:11
+因为今天天气好呀。
+```
 
 ## 安装路径
 
@@ -21,13 +42,13 @@
 Windows 示例：
 
 ```powershell
-git clone https://github.com/<你的用户名>/audio-analysis.git "$env:USERPROFILE\.agents\skills\audio-analysis"
+git clone https://github.com/sayshirak/audio-analysis.git "$env:USERPROFILE\.agents\skills\audio-analysis"
 ```
 
 macOS / Linux 示例：
 
 ```bash
-git clone https://github.com/<你的用户名>/audio-analysis.git ~/.cursor/skills/audio-analysis
+git clone https://github.com/sayshirak/audio-analysis.git ~/.cursor/skills/audio-analysis
 ```
 
 对 Agent 说「解析这段音频」「转写录音并生成导读」即可触发。也可在对话里写 `/audio-analysis`。
@@ -35,12 +56,33 @@ git clone https://github.com/<你的用户名>/audio-analysis.git ~/.cursor/skil
 ## 环境依赖
 
 - Python 3.10+
-- `ffmpeg` 在 PATH 上（非 wav 输入需要转码）
-- Python 包见 `requirements.txt`
+- Python 包见 `requirements.txt`（funasr / modelscope / torch / torchaudio / faster-whisper / matplotlib / numpy）
 
 ```bash
 pip install -U -r requirements.txt
 ```
+
+`ffmpeg` 不再是必需项：wav/mp3/flac 等常见格式由 `soundfile` 直接解码并重采样到 16 kHz 单声道；只有 `soundfile` 读不了的格式（如部分 m4a）才回退到 ffmpeg。
+
+## 语言路由（自动）
+
+`scripts/transcribe.py` 会先用中文模型探测一小段音频：识别出中文就继续走中文链路，否则自动切到英文链路。两条链路的说话人分离都来自 FunASR 的 cam++。
+
+| 语言 | ASR 引擎 | 说话人分离 |
+|------|---------|-----------|
+| 中文 | FunASR `paraformer-zh` + `fsmn-vad` + `ct-punc` | cam++ |
+| 非中文 | `faster-whisper`（默认 `small`） | cam++ |
+
+可以用环境变量覆盖：
+
+```bash
+AUDIO_ASR_ENGINE=funasr python scripts/transcribe.py a.wav     # 强制中文链路
+AUDIO_ASR_ENGINE=whisper python scripts/transcribe.py a.wav    # 强制英文链路
+AUDIO_LANG=en python scripts/transcribe.py a.wav               # 强制语言判定
+AUDIO_WHISPER_SIZE=medium python scripts/transcribe.py a.wav   # 换更大的 whisper 模型
+```
+
+为什么要分两条链路：FunASR 的中文模型对英文是无效的，会输出大量幻觉文本；而 Faster-Whisper 的中文标点与说话人分离又不如 FunASR 中文链路。分语言路由后，中英两种语料都能拿到可用结果。
 
 ### ffmpeg
 

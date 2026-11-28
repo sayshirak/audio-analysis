@@ -1,0 +1,39 @@
+# --- audio inputs (large binaries, kept out of the repo) ---
+# Sample audio lives on the author's machine only. If you want to ship samples,
+# Git LFS is the recommended route (git lfs track "*.wav").
+*.wav
+*.WAV
+*.mp3
+*.m4a
+*.flac
+*.aac
+*.ogg
+
+# --- generated sample artefacts (regenerate with scripts/transcribe.py) ---
+sample-*_原文.md
+sample-*_导读.md
+sample-*_思维导图.jpg
+sample-*_outline.json
+
+# --- but the two showcase images referenced by README are kept ---
+!sample-cn_思维导图.jpg
+
+# --- python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# --- models / caches ---
+.cache/
+modelscope/
+whisper/
+
+# --- editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
